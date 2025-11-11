@@ -5,49 +5,76 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pacheca - Conrado</title>
 <style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  body {
-    background: #1a1a1a;
-    color: white;
-    font-family: Arial, sans-serif;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    height: 100vh;
-  }
-  canvas {
-    border: 3px solid #fff;
-    border-radius: 10px;
-    transition: background 1s;
-  }
-  #ui { margin-top: 15px; }
-  button {
-    background: #007bff;
-    color: white;
-    border: none;
-    padding: 10px 20px;
-    font-size: 16px;
-    border-radius: 8px;
-    cursor: pointer;
-    margin: 5px;
-    transition: 0.2s;
-  }
-  button:hover { background: #0056b3; }
-  #characterSelect { margin-bottom: 10px; }
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  background: #1a1a1a;
+  color: white;
+  font-family: Arial, sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+}
+
+canvas {
+  border: 3px solid #fff;
+  border-radius: 10px;
+  transition: background 1s;
+}
+
+#ui {
+  margin-top: 15px;
+}
+
+button {
+  background: #007bff;
+  color: white;
+  border: none;
+  padding: 10px 20px;
+  font-size: 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  margin: 5px;
+  transition: 0.2s;
+}
+
+button:hover {
+  background: #0056b3;
+}
+
+/* 🧭 Contenedor de información */
+#info {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  font-size: 18px;
+  color: white;
+}
+
+footer {
+  position: absolute;
+  bottom: 10px;
+  text-align: center;
+  width: 100%;
+  color: #ccc;
+  font-size: 16px;
+  letter-spacing: 0.5px;
+  text-shadow: 1px 1px 3px black;
+}
 </style>
 </head>
 <body>
 
-<div id="characterSelect">
-  <label>Selecciona personaje:</label>
-  <select id="character">
-    <option value="azul">Azul</option>
-    <option value="verde">Verde</option>
-    <option value="rosa">Rosa</option>
-    <option value="rojo">Rojo</option>
-    <option value="amarillo">Amarillo</option>
-  </select>
+<div id="info">
+  <span id="scoreInfo">Puntaje: 0</span><br>
+  <span id="speedInfo">Velocidad: 1.0</span><br>
+  <span id="livesInfo">Vidas: 3</span>
 </div>
 
 <canvas id="game" width="600" height="400"></canvas>
@@ -57,150 +84,223 @@
   <button id="restartBtn" style="display:none;">Reiniciar</button>
 </div>
 
+<footer>
+  <p>Desarrollado por <strong>Maximiliano Pacheco</strong> y <strong>Josué Conrado</strong></p>
+</footer>
+
 <script>
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
-
 const startBtn = document.getElementById("startBtn");
 const restartBtn = document.getElementById("restartBtn");
-const charSelect = document.getElementById("character");
+const scoreInfo = document.getElementById("scoreInfo");
+const speedInfo = document.getElementById("speedInfo");
+const livesInfo = document.getElementById("livesInfo");
 
-let player, obstacles, gameOver, score, gameStarted, baseSpeed;
-let speedIncreaseInterval, obstacleInterval;
+// 🎵 Música de fondo
+let bgMusic = new Audio("music.mp3");
+bgMusic.loop = true;
+bgMusic.volume = 0.5;
 
-// 🎨 Configuración de personajes y fondos
-const characters = {
-  azul:     { color: "cyan",     background: "linear-gradient(180deg, #001f3f, #003366)" },
-  verde:    { color: "#00ff99",  background: "linear-gradient(180deg, #003300, #009933)" },
-  rosa:     { color: "hotpink",  background: "linear-gradient(180deg, #330033, #990066)" },
-  rojo:     { color: "red",      background: "linear-gradient(180deg, #400000, #990000)" },
-  amarillo: { color: "yellow",   background: "linear-gradient(180deg, #333300, #999900)" }
+let player, obstacles, hearts, gameOver, score, gameStarted, baseSpeed, lives, paused;
+let speedIncreaseInterval, obstacleInterval, heartInterval;
+
+// 🧠 Configuración del personaje único (coche)
+const character = {
+  imageSrc: "coche/coche.png",
+  background: "url('coche/carretera.jpeg')",
+  obstacleImage: "coche/baches.png",
+  heartImage: "coche/corazoncito.png"
 };
 
 // 🔹 Reiniciar jugador
-function resetPlayer() {
-  const selected = characters[charSelect.value];
-  player = {
-    x: 80,
-    y: canvas.height / 2 - 15,
-    width: 30,
-    height: 30,
-    color: selected.color,
-    speed: 5
+function resetPlayer(callback) {
+  const playerImg = new Image();
+  const obstacleImg = new Image();
+  const heartImg = new Image();
+  let loaded = 0;
+
+  const onLoad = () => {
+    loaded++;
+    if (loaded === 3) {
+      player = {
+        x: 80,
+        y: canvas.height / 2 - 15,
+        width: 90,
+        height: 100,
+        image: playerImg,
+        speed: 5,
+        obstacleImage: obstacleImg,
+        heartImage: heartImg
+      };
+      canvas.style.backgroundImage = character.background;
+      canvas.style.backgroundSize = "cover";
+      canvas.style.backgroundPosition = "center";
+      if (callback) callback();
+    }
   };
-  canvas.style.background = selected.background;
+
+  playerImg.onload = onLoad;
+  obstacleImg.onload = onLoad;
+  heartImg.onload = onLoad;
+  playerImg.src = character.imageSrc;
+  obstacleImg.src = character.obstacleImage;
+  heartImg.src = character.heartImage;
 }
 
 // 🔹 Iniciar juego
 function startGame() {
   startBtn.style.display = "none";
   restartBtn.style.display = "none";
-
-  resetPlayer();
-  obstacles = [];
-  score = 0;
-  baseSpeed = 1;
-  gameOver = false;
-  gameStarted = true;
-
-  clearInterval(speedIncreaseInterval);
-  speedIncreaseInterval = setInterval(() => { baseSpeed += 0.2; }, 5000);
-
-  clearInterval(obstacleInterval);
-  obstacleInterval = setInterval(spawnObstacle, 800);
-
-  update();
+  resetPlayer(() => {
+    obstacles = [];
+    hearts = [];
+    score = 0;
+    lives = 3;
+    baseSpeed = 1;
+    gameOver = false;
+    gameStarted = true;
+    paused = false;
+    clearInterval(speedIncreaseInterval);
+    speedIncreaseInterval = setInterval(() => baseSpeed += 0.2, 5000);
+    clearInterval(obstacleInterval);
+    obstacleInterval = setInterval(spawnObstacle, 800);
+    clearInterval(heartInterval);
+    heartInterval = setInterval(spawnHeart, 8000); // ❤️ Cada 8 segundos
+    bgMusic.currentTime = 0;
+    bgMusic.play();
+    update();
+  });
 }
 
 // 🔹 Reiniciar juego
 function restartGame() {
+  bgMusic.pause();
   startGame();
 }
 
-// 🔹 Controles (WASD + Flechas)
+// 🔹 Pausar/Reanudar juego
+function togglePause() {
+  if (!gameStarted || gameOver) return;
+  paused = !paused;
+  if (paused) {
+    bgMusic.pause();
+  } else {
+    bgMusic.play();
+    update();
+  }
+}
+
+// 🔹 Controles (WASD + Flechas + Pausa)
 let keys = {};
-document.addEventListener("keydown", e => keys[e.code] = true);
+document.addEventListener("keydown", e => {
+  keys[e.code] = true;
+  if (e.code === "Escape") togglePause();
+  if (e.code === "Space" && paused) togglePause();
+});
 document.addEventListener("keyup", e => keys[e.code] = false);
 
-// 🔹 Generar obstáculos con cantidad progresiva
+// 🔹 Obstáculos
 function spawnObstacle() {
-  if (!gameStarted || gameOver) return;
-
-  // 🎯 Aumenta cantidad de obstáculos con el puntaje
+  if (!gameStarted || gameOver || paused) return;
   const baseCount = 1;
-  const extra = Math.floor(score / 1000); // cada 1000 puntos aumenta +1 obstáculo
-  const obstacleCount = Math.min(baseCount + extra, 7); // límite máximo 7 (puedes cambiarlo)
-
+  const extra = Math.floor(score / 1000);
+  const obstacleCount = Math.min(baseCount + extra, 7);
   for (let i = 0; i < obstacleCount; i++) {
     const obstacleHeight = 30 + Math.random() * 20;
     const obstacleY = Math.random() * (canvas.height - obstacleHeight);
-
     const obstacle = {
       x: canvas.width + i * 50,
       y: obstacleY,
-      width: 30,
-      height: obstacleHeight,
-      color: "red",
+      width: 65,
+      height: 92,
       speed: baseSpeed
     };
     obstacles.push(obstacle);
   }
 }
 
-// 🔹 Actualización del juego
-function update() {
-  if (!gameStarted || gameOver) return;
+// ❤️ Vidas aleatorias
+function spawnHeart() {
+  if (!gameStarted || gameOver || paused) return;
+  const heart = {
+    x: canvas.width,
+    y: Math.random() * (canvas.height - 40),
+    width: 40,
+    height: 40,
+    speed: baseSpeed
+  };
+  hearts.push(heart);
+}
 
+// 🔹 Lógica principal
+function update() {
+  if (!gameStarted || gameOver || paused) return;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  // Movimiento con flechas o WASD
+  // Movimiento jugador
   if ((keys["ArrowUp"] || keys["KeyW"]) && player.y > 0) player.y -= player.speed;
   if ((keys["ArrowDown"] || keys["KeyS"]) && player.y + player.height < canvas.height) player.y += player.speed;
   if ((keys["ArrowLeft"] || keys["KeyA"]) && player.x > 0) player.x -= player.speed;
   if ((keys["ArrowRight"] || keys["KeyD"]) && player.x + player.width < canvas.width) player.x += player.speed;
 
-  // Dibujar jugador
-  ctx.fillStyle = player.color;
-  ctx.fillRect(player.x, player.y, player.width, player.height);
+  ctx.drawImage(player.image, player.x, player.y, player.width, player.height);
 
-  // Dibujar obstáculos
+  // Obstáculos
   for (let i = 0; i < obstacles.length; i++) {
     const o = obstacles[i];
     o.x -= o.speed;
     o.speed = baseSpeed;
+    ctx.drawImage(player.obstacleImage, o.x, o.y, o.width, o.height);
 
-    ctx.fillStyle = o.color;
-    ctx.fillRect(o.x, o.y, o.width, o.height);
-
-    // Colisión
+    const hitboxMargin = 30;
     if (
-      player.x < o.x + o.width &&
-      player.x + player.width > o.x &&
-      player.y < o.y + o.height &&
-      player.y + player.height > o.y
+      player.x + hitboxMargin < o.x + o.width - hitboxMargin &&
+      player.x + player.width - hitboxMargin > o.x + hitboxMargin &&
+      player.y + hitboxMargin < o.y + o.height - hitboxMargin &&
+      player.y + player.height - hitboxMargin > o.y + hitboxMargin
     ) {
-      gameOver = true;
+      obstacles.splice(i, 1);
+      lives--;
+      if (lives <= 0) gameOver = true;
     }
   }
 
-  // Eliminar obstáculos fuera de pantalla
+  // ❤️ Detección de corazones
+  for (let i = 0; i < hearts.length; i++) {
+    const h = hearts[i];
+    h.x -= h.speed;
+    h.speed = baseSpeed;
+    ctx.drawImage(player.heartImage, h.x, h.y, h.width, h.height);
+
+    if (
+      player.x < h.x + h.width &&
+      player.x + player.width > h.x &&
+      player.y < h.y + h.height &&
+      player.y + player.height > h.y
+    ) {
+      hearts.splice(i, 1);
+      if (lives < 5) lives++; // 💖 Límite máximo de 5 vidas
+    }
+  }
+
   obstacles = obstacles.filter(o => o.x + o.width > 0);
+  hearts = hearts.filter(h => h.x + h.width > 0);
 
-  // Puntaje y velocidad
   score++;
-  ctx.fillStyle = "white";
-  ctx.font = "20px Arial";
-  ctx.fillText(`Puntaje: ${score}`, 10, 25);
-  ctx.fillText(`Velocidad: ${baseSpeed.toFixed(1)}`, 10, 50);
+  scoreInfo.textContent = `Puntaje: ${score}`;
+  speedInfo.textContent = `Velocidad: ${baseSpeed.toFixed(1)}`;
+  livesInfo.textContent = `Vidas: ${lives}`;
 
-  // Fin del juego
   if (gameOver) {
     ctx.fillStyle = "red";
     ctx.font = "40px Arial";
     ctx.fillText("GAME OVER", canvas.width / 2 - 120, canvas.height / 2);
     restartBtn.style.display = "inline-block";
+    bgMusic.pause();
     clearInterval(speedIncreaseInterval);
     clearInterval(obstacleInterval);
+    clearInterval(heartInterval);
     return;
   }
 
@@ -213,12 +313,9 @@ restartBtn.addEventListener("click", restartGame);
 
 // 🔹 Pantalla inicial
 resetPlayer();
-ctx.fillStyle = player.color;
-ctx.fillRect(player.x, player.y, player.width, player.height);
 ctx.fillStyle = "white";
 ctx.font = "24px Arial";
 ctx.fillText("Presiona 'Iniciar Juego' para comenzar", 100, 50);
 </script>
-
 </body>
 </html>
